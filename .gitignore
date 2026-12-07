@@ -1,0 +1,6 @@
+.DS_Store
+dist/
+docs/*.mov
+*.xcuserstate
+DerivedData/
+Resources/AppIcon.iconset/
