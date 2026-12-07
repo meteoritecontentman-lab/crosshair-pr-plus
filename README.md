@@ -1,7 +1,7 @@
 # Crosshair Pr+
 
 **Premium crosshair overlay for Fortnite on Mac.**  
-The first crosshair app in the **FnMacAssistant** family — built by **meteorite** with **Alexito**.
+**Owner & developer: Meteorite.** Independent app for the **FnMacAssistant** ecosystem, inspired by **Alexito**'s FnMacAssistant work.
 
 Crosshair Pr+ is a version-independent, click-through overlay. It tracks the Fortnite window, draws a sharp vector crosshair on top, and never touches game code or anti-cheat.
 
@@ -33,9 +33,12 @@ Requires macOS 13 or later (Apple Silicon).
 - **Accessibility** is optional. It is only used for dynamic bloom / movement bloom and the left/right mouse state. Static crosshair, presets, hotkeys and window tracking work without it.
 - **Full Disk Access** is optional. It lets Crosshair Pr+ read Fortnite's local log for lobby and sniper detection, and lets the Aim/Performance profile edit `GameUserSettings.ini`. Without it the crosshair simply stays visible in the lobby, which is the safe default. Menu → **Full Disk Access (lobby & sniper detection)…** opens the right pane.
 
-## Fortnite display mode
+## Fullscreen
 
-Use **Windowed** or **Borderless Fullscreen**. An external overlay cannot draw over exclusive fullscreen.
+- **Native macOS fullscreen** (green button / ⌃⌘F) is supported: the overlay joins the game's fullscreen Space and sits above it.
+- **Borderless / Windowed Fullscreen** is supported.
+- **Exclusive fullscreen** (a game that takes over the display) cannot be overlaid by any Mac app. Switch Fortnite to **Windowed Fullscreen** / **Borderless** if that happens.
+- If the overlay is ever missing after a Space change, choose **Refresh Overlay** in the menu bar or press **⌘⇧X** twice.
 
 ## Build from source
 
@@ -58,8 +61,8 @@ build.sh
 
 ## Credits
 
-- **meteorite** — app, overlay, builder, release.
-- **Alexito** — co-release.
+- **Meteorite** — owner, developer, design, and release.
+- **Alexito** — FnMacAssistant developer; his work is the inspiration and foundation that made Crosshair Pr+ possible.
 - **FnMacAssistant community** — testing and feedback.
 - Crosshair app inspired by CrossOver, ccrosshair, Crosshair-Free, RG-Crosshair, OpenCrosshair, Wisp and the Mac crosshair scene.
 

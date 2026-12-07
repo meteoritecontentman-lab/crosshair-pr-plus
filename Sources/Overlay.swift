@@ -22,6 +22,10 @@ final class OverlayWindow: NSWindow {
         isMovable = false
         isMovableByWindowBackground = false
         isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        canHide = false
+        isExcludedFromWindowsMenu = true
+        animationBehavior = .none
         sharingType = .none
         acceptsMouseMovedEvents = false
         contentView = view
@@ -82,10 +86,28 @@ final class OverlayController {
 
     func show() {
         guard enabled, !visible, !sniperScoped else { return }
+        // Re-assert the Space/level flags: a native fullscreen game puts its
+        // window in a separate Space, and the overlay must join it at a level
+        // above the game.
+        reassertSpace()
         window.orderFrontRegardless()
         visible = true
         view.needsDisplay = true
         NSLog("[crosshair] show frame=%@", NSStringFromRect(window.frame))
+    }
+
+    /// Keep the overlay eligible for the active Space and above a fullscreen
+    /// game. Safe to call repeatedly (space change, screen change, show).
+    func reassertSpace() {
+        window.collectionBehavior = [.canJoinAllSpaces,
+                                     .fullScreenAuxiliary,
+                                     .stationary,
+                                     .ignoresCycle]
+        window.level = .screenSaver
+        window.hidesOnDeactivate = false
+        if visible {
+            window.orderFrontRegardless()
+        }
     }
 
     func hide() {
@@ -175,6 +197,8 @@ final class FortniteWindowTracker {
         tick()
     }
 
+    func refreshNow() { tick() }
+
     deinit { timer?.invalidate() }
 
     private func tick() {
@@ -186,12 +210,14 @@ final class FortniteWindowTracker {
         var bestPID: pid_t = 0
 
         if gamePID != 0,
-           let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+           let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements],
                                                  kCGNullWindowID) as? [[String: Any]] {
             for info in list {
                 let pid = pid_t(((info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value) ?? 0)
                 guard pid == gamePID else { continue }
                 guard let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue, layer == 0 else { continue }
+                let alpha = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1
+                guard alpha > 0.05 else { continue }
                 guard let b = info[kCGWindowBounds as String] as? [String: Any] else { continue }
                 let x = (b["X"] as? NSNumber)?.doubleValue ?? 0
                 let y = (b["Y"] as? NSNumber)?.doubleValue ?? 0
@@ -222,6 +248,22 @@ final class FortniteWindowTracker {
                                  width: cg.width,
                                  height: cg.height)
 
+        // Native macOS fullscreen puts the game in its own Space and its
+        // window covers the whole display. The overlay must use the full
+        // screen rect (centred reticle), not the windowed content rect.
+        let windowScreen = NSScreen.screens.first {
+            $0.frame.intersects(windowCocoa)
+        } ?? primary
+        let screenFrame = windowScreen?.frame
+            ?? CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+        let screenW = windowScreen?.frame.width ?? 0
+        let screenH = windowScreen?.frame.height ?? mainH
+        if abs(cg.width - screenFrame.width) < 4,
+           abs(cg.height - screenFrame.height) < 4 {
+            onUpdate?(screenFrame, frontIsGame)
+            return
+        }
+
         // The window frame includes the 32 px Catalyst title bar. The game's aim
         // point is the center of the *content*, so ask Accessibility for it and
         // fall back to subtracting the title bar.
@@ -237,17 +279,8 @@ final class FortniteWindowTracker {
                            width: c.width,
                            height: c.height)
         } else {
-            let windowScreen = NSScreen.screens.first {
-                $0.frame.intersects(windowCocoa)
-            } ?? primary
-            let screenH = windowScreen?.frame.height ?? mainH
-            let screenW = windowScreen?.frame.width ?? 0
-            // Catalyst adds a 32 pt title bar in windowed mode; a true
-            // borderless/fullscreen game window has none.
-            let isFullscreen = screenW > 0
-                && abs(cg.width - screenW) < 4
-                && abs(cg.height - screenH) < 4
-            let titlebar: CGFloat = isFullscreen ? 0 : 32
+            let titlebar: CGFloat = abs(cg.width - screenW) < 4
+                && cg.height >= screenH - 40 ? 0 : 32
             cocoa = CGRect(x: cg.origin.x,
                            y: windowCocoa.minY,
                            width: cg.width,

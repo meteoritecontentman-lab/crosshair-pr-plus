@@ -90,6 +90,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if LaunchAtLogin.isEnabled() {
             _ = LaunchAtLogin.set(false)
         }
+
+        // Native fullscreen lives in a separate Space. Re-assert the
+        // overlay's Space flags and re-track immediately when it changes.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.overlay.reassertSpace()
+            self?.tracker.refreshNow()
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.overlay.reassertSpace()
+            self?.tracker.refreshNow()
+        }
         // Start false so the first refresh treats an already-running game as a
         // fresh launch and re-centres the crosshair.
         lastGameRunning = false
@@ -257,6 +274,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recenter.target = self
         menu.addItem(recenter)
 
+        let refresh = NSMenuItem(title: "Refresh Overlay", action: #selector(refreshOverlay), keyEquivalent: "")
+        refresh.target = self
+        menu.addItem(refresh)
+
+        let fullscreen = NSMenuItem(title: "Fullscreen Help…", action: #selector(showFullscreenHelp), keyEquivalent: "")
+        fullscreen.target = self
+        menu.addItem(fullscreen)
+
         menu.addItem(.separator())
 
         let tune = NSMenuItem(title: "Reapply Aim / Performance Settings", action: #selector(reapplyAimSettings), keyEquivalent: "")
@@ -396,6 +421,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.style = store.config.style
         store.save()
         NotificationCenter.default.post(name: .crosshairEquippedChanged, object: nil)
+    }
+
+    @objc private func refreshOverlay() {
+        tracker.refreshNow()
+        overlay.reassertSpace()
+        updateOverlayVisibility()
+    }
+
+    @objc private func showFullscreenHelp() {
+        alert("Fullscreen",
+              """
+              Crosshair Pr+ works over native macOS fullscreen and borderless/windowed fullscreen.
+
+              Native fullscreen (green button or ⌃⌘F) puts the game in its own Space. Crosshair Pr+ follows that Space and sits above the game.
+
+              Exclusive fullscreen — where the game takes over the display — cannot be overlaid by any Mac app. If the crosshair disappears in that mode, switch Fortnite to Windowed Fullscreen / Borderless in its display settings.
+
+              If the overlay is ever missing after a Space change, choose Refresh Overlay or press ⌘⇧X twice.
+              """)
     }
 
     @objc private func reapplyAimSettings() {
