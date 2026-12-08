@@ -1,14 +1,12 @@
-# Crosshair Pr+ 1.0.2
+# Crosshair Pr+ 1.0.3
 
-Crosshair alignment fix.
+Live window tracking update.
 
-## Fixed
+## New
 
-- **KBM/full-size-content windows:** the overlay no longer subtracts a phantom 32 px titlebar when the game window is already the full content rect. This was shifting the crosshair about 16 px downward.
-- **ADS scaling:** with the true content center restored, Aim-size shrinking now stays on the real aim point instead of orbiting a low center.
-- **Borderless fullscreen:** full-width/full-height windows keep a zero titlebar.
-- **Windowed Catalyst:** real 32 px titlebars are still detected and subtracted.
+- The tracker now polls at **10 Hz** (was ~3 Hz) so the crosshair follows window moves and resizes immediately.
+- Adds an **AX move/resize observer** when Accessibility is available, making drags/resizes update instantly.
+- Caches the detected titlebar mode (0 px for KBM/full-size content, 32 px for real Catalyst titlebars) so resizing does not flip the vertical offset.
+- Keeps the 1.0.2 alignment fix: overlay and game content share the exact center, so ADS Aim-size stays accurate.
 
-Verified live against the Fortnite window: overlay and game content both **1339×837**, centers both **732.5,449.5**.
-
-Existing installs update in place; no game files are touched.
+No game files are touched by this update.

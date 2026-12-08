@@ -188,9 +188,13 @@ final class OverlayController {
 final class FortniteWindowTracker {
     var onUpdate: ((CGRect?, Bool) -> Void)?
     private var timer: Timer?
+    private var axObserver: AXObserver?
+    private var observedPID: pid_t = 0
+    private var cachedTitlebar: CGFloat?
+    private var cachedTitlebarPID: pid_t = 0
 
     func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             self?.tick()
         }
         if let t = timer { RunLoop.main.add(t, forMode: .common) }
@@ -199,11 +203,43 @@ final class FortniteWindowTracker {
 
     func refreshNow() { tick() }
 
-    deinit { timer?.invalidate() }
+    deinit {
+        timer?.invalidate()
+        if let obs = axObserver {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(),
+                                  AXObserverGetRunLoopSource(obs),
+                                  CFRunLoopMode.commonModes)
+        }
+    }
+
+    private func observe(pid: pid_t) {
+        guard AXIsProcessTrusted(), pid != observedPID else { return }
+        if let obs = axObserver {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(),
+                                  AXObserverGetRunLoopSource(obs),
+                                  CFRunLoopMode.commonModes)
+        }
+        var obs: AXObserver?
+        guard AXObserverCreate(pid, axWindowEvent, &obs) == .success, let obs else { return }
+        let app = AXUIElementCreateApplication(pid)
+        for name in [kAXWindowMovedNotification,
+                     kAXWindowResizedNotification,
+                     kAXMovedNotification,
+                     kAXResizedNotification] {
+            AXObserverAddNotification(obs, app, name as CFString,
+                                      Unmanaged.passUnretained(self).toOpaque())
+        }
+        CFRunLoopAddSource(CFRunLoopGetCurrent(),
+                           AXObserverGetRunLoopSource(obs),
+                           CFRunLoopMode.commonModes)
+        axObserver = obs
+        observedPID = pid
+    }
 
     private func tick() {
         let frontIsGame = FortniteApp.isFrontmost()
         let gamePID = FortniteApp.runningApplication()?.processIdentifier ?? 0
+        if gamePID != 0 { observe(pid: gamePID) }
 
         var best: CGRect?
         var bestArea: CGFloat = 0
@@ -234,7 +270,16 @@ final class FortniteWindowTracker {
             }
         }
 
-        guard let cg = best else { onUpdate?(nil, false); return }
+        guard let cg = best else {
+            cachedTitlebar = nil
+            cachedTitlebarPID = 0
+            onUpdate?(nil, false)
+            return
+        }
+        if bestPID != cachedTitlebarPID {
+            cachedTitlebar = nil
+            cachedTitlebarPID = bestPID
+        }
 
         // CGWindow bounds are top-left based; NSScreen is bottom-left based.
         // The conversion is relative to the primary display, not whichever
@@ -290,10 +335,16 @@ final class FortniteWindowTracker {
             var titlebar: CGFloat = 0
             if abs(cg.width - screenW) < 4 && cg.height >= screenH - 40 {
                 titlebar = 0
-            } else if abs(windowAspect - screenAspect) > 0.015 {
-                let impliedContent = cg.width / max(0.1, screenAspect)
-                let inferred = cg.height - impliedContent
-                titlebar = (inferred >= 8 && inferred <= 80) ? inferred : 32
+                cachedTitlebar = 0
+            } else if let cached = cachedTitlebar {
+                titlebar = cached
+            } else {
+                if abs(windowAspect - screenAspect) > 0.015 {
+                    let impliedContent = cg.width / max(0.1, screenAspect)
+                    let inferred = cg.height - impliedContent
+                    titlebar = (inferred >= 8 && inferred <= 80) ? inferred : 32
+                }
+                cachedTitlebar = titlebar
             }
             cocoa = CGRect(x: cg.origin.x,
                            y: windowCocoa.minY,
@@ -303,6 +354,15 @@ final class FortniteWindowTracker {
 
         onUpdate?(cocoa, frontIsGame)
     }
+}
+
+private func axWindowEvent(_ observer: AXObserver,
+                           _ element: AXUIElement,
+                           _ notification: CFString,
+                           _ refcon: UnsafeMutableRawPointer?) {
+    guard let refcon else { return }
+    let tracker = Unmanaged<FortniteWindowTracker>.fromOpaque(refcon).takeUnretainedValue()
+    DispatchQueue.main.async { tracker.refreshNow() }
 }
 
 
