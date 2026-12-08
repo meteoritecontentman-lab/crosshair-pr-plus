@@ -279,8 +279,22 @@ final class FortniteWindowTracker {
                            width: c.width,
                            height: c.height)
         } else {
-            let titlebar: CGFloat = abs(cg.width - screenW) < 4
-                && cg.height >= screenH - 40 ? 0 : 32
+            // Some builds (KBM/Ammar) use a full-size content view: the
+            // window size is already the game content, with the traffic
+            // lights drawn over it. Only subtract a titlebar when the
+            // window aspect shows one.
+            let screenAspect: CGFloat = (screenW > 0 && screenH > 0)
+                ? screenW / screenH
+                : cg.width / max(1, cg.height)
+            let windowAspect = cg.width / max(1, cg.height)
+            var titlebar: CGFloat = 0
+            if abs(cg.width - screenW) < 4 && cg.height >= screenH - 40 {
+                titlebar = 0
+            } else if abs(windowAspect - screenAspect) > 0.015 {
+                let impliedContent = cg.width / max(0.1, screenAspect)
+                let inferred = cg.height - impliedContent
+                titlebar = (inferred >= 8 && inferred <= 80) ? inferred : 32
+            }
             cocoa = CGRect(x: cg.origin.x,
                            y: windowCocoa.minY,
                            width: cg.width,
