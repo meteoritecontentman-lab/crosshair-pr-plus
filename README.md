@@ -62,7 +62,8 @@ build.sh
 ## Credits
 
 - **Meteorite** — owner, developer, design, and release.
-- **Alexito** — FnMacAssistant developer; his work is the inspiration and foundation that made Crosshair Pr+ possible.
+- **Isacucho** - Creator of FnMacAssistant.
+- **Alexito** — FnMacAssistant developer/bug-patcher.
 - **FnMacAssistant community** — testing and feedback.
 - Crosshair app inspired by CrossOver, ccrosshair, Crosshair-Free, RG-Crosshair, OpenCrosshair, Wisp and the Mac crosshair scene.
 
