@@ -339,7 +339,10 @@ final class FortniteWindowTracker {
             } else if let cached = cachedTitlebar {
                 titlebar = cached
             } else {
-                if abs(windowAspect - screenAspect) > 0.015 {
+                // A near-screen-aspect window is the full-size content rect
+                // (the new FnMacInstaller/KBM wrappers). A clearly different
+                // aspect is the old Catalyst window with a 32 px titlebar.
+                if abs(windowAspect - screenAspect) > 0.05 {
                     let impliedContent = cg.width / max(0.1, screenAspect)
                     let inferred = cg.height - impliedContent
                     titlebar = (inferred >= 8 && inferred <= 80) ? inferred : 32

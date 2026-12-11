@@ -2,33 +2,42 @@ import AppKit
 import CoreGraphics
 
 enum FortniteApp {
-    static let bundleID = "com.epicgames.FortniteGame.V2PPFGVV2K"
+    static let bundleID = "com.epicgames.FortniteGame"
 
     static func runningApplication() -> NSRunningApplication? {
-        NSWorkspace.shared.runningApplications.first { app in
-            if app.bundleIdentifier == bundleID { return true }
+        let apps = NSWorkspace.shared.runningApplications
+
+        if let exact = apps.first(where: { $0.bundleIdentifier == bundleID }) {
+            return exact
+        }
+        if let legacy = apps.first(where: {
+            ($0.bundleIdentifier ?? "").hasPrefix("com.epicgames.FortniteGame.")
+        }) {
+            return legacy
+        }
+        return apps.first { app in
+            let id = app.bundleIdentifier ?? ""
             return (app.localizedName ?? "") == "Fortnite"
+                && !id.hasPrefix("local.fnmacinstaller")
         }
     }
 
     static func isRunning() -> Bool { runningApplication() != nil }
 
-    /// True when the game is visually frontmost.
-    ///
-    /// `NSWorkspace.frontmostApplication` is unreliable in native fullscreen:
-    /// macOS can report a helper (StoreKit's `storeuid`, for example) as
-    /// frontmost while the game's fullscreen Space is the one on screen.
-    /// A fullscreen game window is `kCGWindowIsOnscreen == true` only while
-    /// its Space is active, so combine that with the front-to-back window
-    /// order for windowed mode.
     static func isFrontmost() -> Bool {
-        if let front = NSWorkspace.shared.frontmostApplication {
-            if front.bundleIdentifier == bundleID { return true }
-            if (front.localizedName ?? "") == "Fortnite" { return true }
-        }
-
         guard let game = runningApplication() else { return false }
         let gamePID = game.processIdentifier
+
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.processIdentifier == gamePID {
+            return true
+        }
+        if let front = NSWorkspace.shared.frontmostApplication {
+            let id = front.bundleIdentifier ?? ""
+            if id == bundleID || id.hasPrefix("com.epicgames.FortniteGame.") {
+                return true
+            }
+        }
 
         guard let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements],
                                                     kCGNullWindowID) as? [[String: Any]] else {
@@ -63,8 +72,6 @@ enum FortniteApp {
         }
 
         if firstVisibleLayerZero == gamePID { return true }
-        // Native fullscreen: the game's Space is active (its window is
-        // onscreen) and no other app window is above it.
         if gameFullscreenOnscreen, firstVisibleLayerZero == 0 { return true }
         return false
     }

@@ -1,12 +1,14 @@
-# Crosshair Pr+ 1.0.3
+# Crosshair Pr+ 1.0.4
 
-Live window tracking update.
+New FnMacInstaller compatibility and sniper/ADS stability.
 
-## New
+## Fixed
 
-- The tracker now polls at **10 Hz** (was ~3 Hz) so the crosshair follows window moves and resizes immediately.
-- Adds an **AX move/resize observer** when Accessibility is available, making drags/resizes update instantly.
-- Caches the detected titlebar mode (0 px for KBM/full-size content, 32 px for real Catalyst titlebars) so resizing does not flip the vertical offset.
-- Keeps the 1.0.2 alignment fix: overlay and game content share the exact center, so ADS Aim-size stays accurate.
+- **New FnMacInstaller layout:** the app now tracks the real game process (`com.epicgames.FortniteGame`) instead of the `local.fnmacinstaller.fortnite` launcher. This is why the crosshair stopped appearing after the new install.
+- **Sniper hide no longer sticks:** ADS state is polled from the physical right mouse button every 0.2 s, so a missed mouse-up can’t leave the overlay hidden.
+- **Sniper state resets** on game exit, focus loss, overlay refresh and toggle.
+- **Log rotation / missing log** clears the sniper state.
+- The new installer’s near-16:10 window is treated as full-size content (no phantom titlebar).
+- Lobby preview is enabled on this machine so the crosshair is visible in the lobby too.
 
-No game files are touched by this update.
+If sniper hiding still doesn’t trigger in-game, grant **Full Disk Access** to Crosshair Pr+ (the new game uses `com.epicgames.FortniteGame`); the menu has the shortcut.

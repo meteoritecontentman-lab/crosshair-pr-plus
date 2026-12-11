@@ -39,14 +39,24 @@ final class SniperWatcher {
 
     deinit { timer?.invalidate() }
 
+    func reset() {
+        guard isSniper else { return }
+        isSniper = false
+        DispatchQueue.main.async { [weak self] in self?.onChange?(false) }
+    }
+
     private func poll() {
-        guard let url = fileURL ?? FortniteContainer.logURL() else { return }
+        guard let url = fileURL ?? FortniteContainer.logURL() else {
+            reset()
+            return
+        }
         fileURL = url
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = attrs[.size] as? UInt64 else { return }
         if size < offset {
             offset = 0
             tail.removeAll()
+            reset()
         }
         guard size > offset, let h = try? FileHandle(forReadingFrom: url) else { return }
         try? h.seek(toOffset: offset)

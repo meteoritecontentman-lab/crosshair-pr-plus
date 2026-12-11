@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let hotkeys = GlobalHotkeys.shared
     private var refreshTimer: Timer?
+    private var inputTimer: Timer?
 
     private var toggleItem: NSMenuItem!
     private var launchItem: NSMenuItem!
@@ -115,6 +116,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.refreshMenu()
         }
         if let t = refreshTimer { RunLoop.main.add(t, forMode: .common) }
+
+        inputTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let rightDown = CGEventSource.buttonState(.combinedSessionState, button: .right)
+            if rightDown != self.overlay.isADS {
+                self.overlay.setADS(rightDown)
+                self.updateSniperState()
+            }
+        }
+        if let t = inputTimer { RunLoop.main.add(t, forMode: .common) }
         refreshMenu()
 
         // Accessibility is optional (bloom/mouse effects only). Do not
@@ -195,6 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        inputTimer?.invalidate()
+        refreshTimer?.invalidate()
         store.flush()
         hotkeys.unregister()
     }
@@ -361,6 +374,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // aim/performance profile once it is closed.
         if lastGameRunning && !running {
             overlay.resetInputState()
+            sniperWatcher?.reset()
+            overlay.setSniperScoped(false)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 FortniteTuning.applyIfClosed()
             }
@@ -372,6 +387,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.config.enabled.toggle()
         overlay.enabled = store.config.enabled
         overlay.style = store.config.style
+        sniperWatcher?.reset()
+        overlay.setSniperScoped(false)
         if store.config.enabled {
             updateOverlayVisibility()
         } else {
@@ -424,6 +441,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func refreshOverlay() {
+        sniperWatcher?.reset()
+        overlay.setSniperScoped(false)
         tracker.refreshNow()
         overlay.reassertSpace()
         updateOverlayVisibility()
@@ -485,6 +504,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateOverlayVisibility() {
         guard let rect = lastGameFrame, lastGameFront else {
+            sniperWatcher?.reset()
+            overlay.setSniperScoped(false)
             overlay.hide()
             return
         }
